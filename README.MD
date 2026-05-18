@@ -52,7 +52,7 @@ Infrastructure:
 ## Project Structure
 
 ```txt
-webRtc_learn/
+vibe/
   backend/
     prisma/
       schema.prisma
@@ -72,15 +72,6 @@ webRtc_learn/
   coturn/
     turnserver.conf
   docker-compose.yml
-  docs/
-    ACTIVITY.md
-    backend_workinfg_flow.md
-    coturn_test.md
-    DB_DESIGN.md
-    frontend_working_flow.md
-    Implementation_db.md
-    implement_chat.md
-    implement_flutter.md
   oneDb.sql
   README.MD
 ```

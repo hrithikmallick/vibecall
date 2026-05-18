@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vibecall-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: vibecall
+    ports:
+      - "5432:5432"
+    volumes:
+      - vibecall-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vibecall"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  coturn:
+    image: coturn/coturn:latest
+    container_name: vibecall-coturn
+    restart: unless-stopped
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "10000-10100:10000-10100/udp"
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "turnutils_uclient -v -u testuser -w testpassword -Y alloc -m 1 -n 1 127.0.0.1 2>&1 | grep -q 'Received relay addr'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  vibecall-postgres-data:
+    name: vibecall-postgres-data

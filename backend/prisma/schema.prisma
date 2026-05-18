@@ -1,0 +1,223 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  ENDED
+}
+
+enum MeetingEventType {
+  ROOM_CREATED
+  USER_JOINED
+  USER_LEFT
+  ROOM_FULL_REJECTED
+  OFFER_SENT
+  ANSWER_SENT
+  ICE_CANDIDATE_SENT
+  MIC_TOGGLED
+  CAMERA_TOGGLED
+  CONNECTION_STATE_CHANGED
+  SOCKET_DISCONNECTED
+  SOCKET_RECONNECTED
+  MESSAGE_SENT
+  MESSAGE_SAVED
+  MESSAGE_FAILED
+  MESSAGE_READ
+  ROOM_ENDED
+  STARTUP_CLEANUP
+}
+
+enum UserStatus {
+  ONLINE
+  OFFLINE
+}
+
+enum ChatRoomType {
+  DIRECT
+  GROUP
+}
+
+enum ChatMemberRole {
+  ADMIN
+  MEMBER
+}
+
+model Room {
+  id               String     @id @default(uuid())
+  roomCode         String
+  companyId        String     @map("company_id")
+  status           RoomStatus @default(WAITING)
+  participantCount Int        @default(0)
+  createdAt        DateTime   @default(now())
+  endedAt          DateTime?
+
+  participants Participant[]
+  logs         MeetingLog[]
+  messages     Message[]
+  messageReads MessageRead[]
+
+  @@unique([companyId, roomCode])
+  @@index([companyId])
+  @@index([roomCode])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Message {
+  id              String   @id @default(uuid())
+  companyId       String   @map("company_id")
+  roomId          String
+  senderSocketId  String
+  senderName      String?
+  clientMessageId String
+  body            String
+  status          String   @default("saved")
+  createdAt       DateTime @default(now())
+
+  room  Room          @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  reads MessageRead[]
+
+  @@unique([senderSocketId, clientMessageId])
+  @@index([companyId])
+  @@index([roomId])
+  @@index([createdAt])
+}
+
+model MessageRead {
+  id             String   @id @default(uuid())
+  companyId      String   @map("company_id")
+  messageId      String
+  roomId         String
+  readerSocketId String
+  readAt         DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  room    Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, readerSocketId])
+  @@index([companyId])
+  @@index([roomId])
+  @@index([readerSocketId])
+}
+
+model Participant {
+  id          String    @id @default(uuid())
+  companyId   String    @map("company_id")
+  roomId      String
+  userId      String?
+  socketId    String
+  displayName String?
+  joinedAt    DateTime  @default(now())
+  leftAt      DateTime?
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([companyId])
+  @@index([userId])
+  @@index([socketId])
+  @@index([leftAt])
+}
+
+model MeetingLog {
+  id        String           @id @default(uuid())
+  companyId String           @map("company_id")
+  roomId    String
+  eventType MeetingEventType
+  payload   Json?
+  createdAt DateTime         @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([roomId])
+  @@index([eventType])
+  @@index([createdAt])
+}
+
+model AppUser {
+  id           String     @id @default(uuid())
+  companyId    String     @map("company_id")
+  username     String
+  passwordHash String
+  displayName  String?
+  status       UserStatus @default(OFFLINE)
+  lastSeenAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  createdChatRooms ChatRoom[]       @relation("ChatRoomCreator")
+  chatMemberships  ChatRoomMember[]
+  sentChatMessages ChatMessage[]
+
+  @@unique([companyId, username])
+  @@index([companyId])
+  @@index([username])
+  @@index([status])
+}
+
+model ChatRoom {
+  id        String       @id @default(uuid())
+  companyId String       @map("company_id")
+  roomCode  String
+  type      ChatRoomType @default(GROUP)
+  name      String
+  createdBy String
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  creator  AppUser          @relation("ChatRoomCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  members  ChatRoomMember[]
+  messages ChatMessage[]
+
+  @@unique([companyId, roomCode])
+  @@index([companyId])
+  @@index([roomCode])
+  @@index([createdBy])
+  @@index([createdAt])
+}
+
+model ChatRoomMember {
+  id       String         @id @default(uuid())
+  companyId String       @map("company_id")
+  roomId   String
+  userId   String
+  role     ChatMemberRole @default(MEMBER)
+  joinedAt DateTime       @default(now())
+  leftAt   DateTime?
+
+  room ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([companyId])
+  @@index([roomId])
+  @@index([userId])
+  @@index([leftAt])
+}
+
+model ChatMessage {
+  id              String   @id @default(uuid())
+  companyId       String   @map("company_id")
+  roomId          String
+  senderId        String
+  clientMessageId String
+  body            String
+  status          String   @default("saved")
+  createdAt       DateTime @default(now())
+
+  room   ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender AppUser  @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, clientMessageId])
+  @@index([companyId])
+  @@index([roomId])
+  @@index([senderId])
+  @@index([createdAt])
+}
